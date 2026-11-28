@@ -15,7 +15,7 @@
 // vendor/makefun-frontend.ts is the kit's copy, unchanged: the scorer
 // rebuilds the dossier with its own copy and compares the two byte for byte.
 
-import { cpSync, existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { buildDossier } from "./vendor/makefun-frontend.ts";
@@ -23,10 +23,12 @@ import { buildDossier } from "./vendor/makefun-frontend.ts";
 const rootDir = fileURLToPath(new URL(".", import.meta.url));
 const outDir = process.env.MAKEFUN_OUTPUT_DIR ?? "/output";
 
-function freshDir(path) {
-  rmSync(path, { recursive: true, force: true });
-  mkdirSync(path, { recursive: true });
-}
+// Only create the output directory, never delete it: the grader runs
+// this as an unprivileged user with a fresh, empty, writable /output,
+// and removing /output itself needs write permission on its parent (/),
+// which that user does not have — rmSync("/output") throws EACCES and
+// the run exits 1. The kit's starter does the same mkdir-only step.
+mkdirSync(outDir, { recursive: true });
 
 function copyTree(name) {
   const from = join(rootDir, name);
@@ -34,7 +36,6 @@ function copyTree(name) {
   cpSync(from, join(outDir, name), { recursive: true });
 }
 
-freshDir(outDir);
 copyTree("app");
 copyTree("screenshots");
 
